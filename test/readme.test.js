@@ -1,5 +1,8 @@
 /* Copyright (c) 2022-2026 Richard Rodger and other contributors, MIT License */
 
+const { describe, test } = require('node:test')
+const assert = require('node:assert/strict')
+
 const Seneca = require('seneca')
 const Entity = require('../')
 
@@ -22,13 +25,20 @@ describe('readme', function () {
     await Person.make$({ name: 'Lily', game: 'chess' }).save$()
 
     const people = await Person.list$({ sort$: { name: 1 } })
-    expect(people.map((p) => p.data$(false))).toMatchObject([
-      { name: 'Alice', location: 'Looking Glass', id: alice.id },
-      { name: 'Lily', game: 'chess' },
-    ])
+    assert.equal(people.length, 2)
+    assert.partialDeepStrictEqual(
+      people.map((p) => p.data$(false)),
+      [
+        { name: 'Alice', location: 'Looking Glass', id: alice.id },
+        { name: 'Lily', game: 'chess' },
+      ],
+    )
 
     const players = await Person.list$({ game: 'chess' })
-    expect(players.map((p) => p.name)).toEqual(['Lily'])
+    assert.deepEqual(
+      players.map((p) => p.name),
+      ['Lily'],
+    )
 
     await seneca.close()
   })
