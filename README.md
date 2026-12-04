@@ -175,11 +175,15 @@ welcome. To work on the plugin:
 ```sh
 npm install
 npm run build     # compile src/ to dist/ (tsc)
-npm test          # jest, with coverage
+npm test          # node:test, with a coverage report
 ```
 
-The tests run on Node.js 24 and 26 against Seneca 4 (the
-`seneca@^4.0.0` development dependency).
+The tests are plain JavaScript files in `test/` that load the compiled
+plugin from `dist/`. They run on the Node.js test runner (`node:test`)
+with `node:assert/strict`, on Node.js 24 and 26 (`.nvmrc` selects 24),
+against Seneca 4 (the `seneca@^4.0.0` development dependency). Run the
+tests whose names match a pattern with
+`TEST_PATTERN='valid' npm run test-some`.
 
 The programs in [docs/examples](docs/examples/) must run to completion
 (`node docs/examples/<dir>/<file>.js`). `npm run maintain` runs the

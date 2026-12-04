@@ -66,15 +66,29 @@ published; its changes are part of this version.
   `git+https://github.com/senecajs/seneca-entity.git`, and the scripts
   that published from a developer machine (`repo-tag`, `repo-publish`,
   `repo-publish-quick`) are removed.
-* Tests: the runner (jest 29) is unchanged. The suite no longer loads
-  seneca-promisify and uses `list_plugins` and `has_plugin` instead of
-  the deprecated `plugins` and `hasplugin`, so it runs without
-  `SENECA_DEP_*` warnings. New tests cover the store tag lookup with
-  `fixedmsg` and with `fixedargs`. The README test mirrors the Quick
-  Example and asserts its results. `npm run maintain` runs the
-  `@seneca/maintain` repository checks (not part of `npm test`).
+* Tests: the suite no longer loads seneca-promisify and uses
+  `list_plugins` and `has_plugin` instead of the deprecated `plugins`
+  and `hasplugin`, so it runs without `SENECA_DEP_*` warnings. New tests
+  cover the store tag lookup with `fixedmsg` and with `fixedargs`. The
+  README test mirrors the Quick Example and asserts its results.
+  `npm run maintain` runs the `@seneca/maintain` repository checks (not
+  part of `npm test`).
 * The coverage output (`coverage/`) is no longer tracked in git.
 * Documentation reorganized: README landing page and a `docs/` tree
   with tutorials, how-to guides, reference and explanation pages, with
   runnable programs in `docs/examples/`, for Seneca 4. The `docs/`
   folder is included in the published package.
+* Tests run on the Node.js test runner (`node:test`) with
+  `node:assert/strict` instead of jest 29. The test files stay plain
+  JavaScript that loads `dist/`, so no compile step is added, and the
+  56 tests are the same. `toEqual` is `equal` or `deepEqual`,
+  `toMatchObject` is `partialDeepStrictEqual` (with a length check
+  where it compared arrays), and `toThrow` matches the error message.
+  The `direct` test compares the own properties of the returned entity,
+  since `deepEqual` also compares prototypes. `npm test` prints a
+  coverage report of `src/` through the source maps, as jest did, with
+  no threshold. jest, `@types/jest`, esbuild, esbuild-jest,
+  `jest.config.js` and the `test-watch` script are removed.
+  `@types/node` `^24.0.0` is a declared development dependency, since
+  `npm run build` needs it and jest no longer brings it in. The
+  repository has an `.nvmrc` that selects Node.js 24.

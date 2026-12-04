@@ -1,5 +1,8 @@
 /* Copyright (c) 2022 Richard Rodger and other contributors, MIT License */
 
+const { describe, test } = require('node:test')
+const assert = require('node:assert/strict')
+
 const Seneca = require('seneca')
 const Entity = require('../')
 
@@ -33,50 +36,50 @@ describe('valid', function () {
       })
 
     const foo0 = await seneca.entity('foo').save$({ a: 1 })
-    expect(foo0.entity$).toEqual('-/-/foo')
-    expect(foo0.data$(false)).toMatchObject({ a: 1 })
+    assert.equal(foo0.entity$, '-/-/foo')
+    assert.partialDeepStrictEqual(foo0.data$(false), { a: 1 })
 
     try {
       await seneca.entity('foo').save$({ a: 'A' })
-      expect(false).toEqual(true)
+      assert.fail('expected an error')
     } catch (e) {
       // console.log(e)
-      expect(e.props).toEqual([
+      assert.deepEqual(e.props, [
         { path: 'a', what: 'type', type: 'number', value: 'A' },
       ])
     }
 
     try {
       await seneca.entity('foo').save$({ a: 1, c: true })
-      expect(false).toEqual(true)
+      assert.fail('expected an error')
     } catch (e) {
       // TODO: much better props entry needed for this error
-      // expect(e.props).toEqual()
+      // assert.deepEqual(e.props, [...])
     }
 
     // TODO: need to validate id$ too!
     const foo3 = await seneca.entity('foo').save$({ id$: 'a3', a: 3 })
-    expect(foo3.entity$).toEqual('-/-/foo')
-    expect(foo3.data$(false)).toMatchObject({ id: 'a3', a: 3 })
+    assert.equal(foo3.entity$, '-/-/foo')
+    assert.partialDeepStrictEqual(foo3.data$(false), { id: 'a3', a: 3 })
 
     const barfoo0 = await seneca
       .entity('bar/foo')
       .save$({ a: 1, b: { x: 'X' } })
-    expect(barfoo0.entity$).toEqual('-/bar/foo')
-    expect(barfoo0.data$(false)).toMatchObject({ a: 1, b: { x: 'X' } })
+    assert.equal(barfoo0.entity$, '-/bar/foo')
+    assert.partialDeepStrictEqual(barfoo0.data$(false), { a: 1, b: { x: 'X' } })
 
     try {
       await seneca.entity('bar/foo').save$({ a: 'A', b: { x: 'X' } })
-      expect(false).toEqual(true)
+      assert.fail('expected an error')
     } catch (e) {
-      expect(e.props).toEqual([
+      assert.deepEqual(e.props, [
         { path: 'a', what: 'type', type: 'number', value: 'A' },
       ])
     }
 
     const zed0 = await seneca.entity('zed/qaz').save$({ c: true, b: {} })
-    expect(zed0.entity$).toEqual('-/zed/qaz')
-    expect(zed0.data$(false)).toMatchObject({ c: true, b: { x: 'X' } })
+    assert.equal(zed0.entity$, '-/zed/qaz')
+    assert.partialDeepStrictEqual(zed0.data$(false), { c: true, b: { x: 'X' } })
   })
 
   test('shape-from-another-copy', async function () {
@@ -103,13 +106,13 @@ describe('valid', function () {
 
     for (const name of ['foo', 'qux']) {
       const ent0 = await seneca.entity(name).save$({ a: 1 })
-      expect(ent0.data$(false)).toMatchObject({ a: 1 })
+      assert.partialDeepStrictEqual(ent0.data$(false), { a: 1 })
 
       try {
         await seneca.entity(name).save$({ a: 'A' })
-        expect(false).toEqual(true)
+        assert.fail('expected an error')
       } catch (e) {
-        expect(e.props).toEqual([
+        assert.deepEqual(e.props, [
           { path: 'a', what: 'type', type: 'number', value: 'A' },
         ])
       }
@@ -117,13 +120,13 @@ describe('valid', function () {
 
     // A factory function may return a shape.
     const bar0 = await seneca.entity('bar').save$({ b: 'B' })
-    expect(bar0.data$(false)).toMatchObject({ b: 'B' })
+    assert.partialDeepStrictEqual(bar0.data$(false), { b: 'B' })
 
     try {
       await seneca.entity('bar').save$({ b: 1 })
-      expect(false).toEqual(true)
+      assert.fail('expected an error')
     } catch (e) {
-      expect(e.props).toEqual([
+      assert.deepEqual(e.props, [
         { path: 'b', what: 'type', type: 'string', value: 1 },
       ])
     }
@@ -139,14 +142,17 @@ describe('valid', function () {
     const marker = null != Valid({}).shape ? 'gubu$' : 'shape$'
     const node = { $: { [marker]: Symbol(marker), v$: '0.0.0' }, t: 'number' }
 
-    expect(() =>
-      buildValidation(
-        { valid: Valid },
-        {},
-        { ent: { '-/-/foo': { valid: { a: { b: node } } } } },
-      ),
-    ).toThrow(
-      /^Entity: -\/-\/foo: the valid option is built with (Gubu|shape) builders \(at a\.b\)/,
+    assert.throws(
+      () =>
+        buildValidation(
+          { valid: Valid },
+          {},
+          { ent: { '-/-/foo': { valid: { a: { b: node } } } } },
+        ),
+      {
+        message:
+          /^Entity: -\/-\/foo: the valid option is built with (Gubu|shape) builders \(at a\.b\)/,
+      },
     )
 
     // Prepared shapes are used as they are.
@@ -154,10 +160,10 @@ describe('valid', function () {
     buildValidation({ valid: Valid }, entity, {
       ent: { '-/-/foo': { valid: Valid({ a: Number }) } },
     })
-    expect(entity.canonRouter$.list().length).toEqual(1)
+    assert.equal(entity.canonRouter$.list().length, 1)
   })
 
-  test('foreign-builder-nodes-fail-at-load', function () {
+  test('foreign-builder-nodes-fail-at-load', { timeout: 30000 }, function () {
     // The plugin definition throws the error found by preload, which is
     // fatal at startup (plugin_define_failed).
     const script = `
@@ -173,11 +179,12 @@ describe('valid', function () {
       ['-e', script],
       { cwd: __dirname, encoding: 'utf8', timeout: 20000 },
     )
-    expect(out.status).not.toEqual(0)
-    expect(out.stdout + out.stderr).toMatch(
+    assert.notEqual(out.status, 0)
+    assert.match(
+      out.stdout + out.stderr,
       /plugin_define_failed.*Entity: -\/-\/foo: the valid option is built with/,
     )
-  }, 30000)
+  })
 
   test('skip', async function () {
     const seneca = Seneca()
@@ -194,13 +201,13 @@ describe('valid', function () {
       })
 
     const foo0 = await seneca.entity('foo').save$({ a: 1, b: 2 })
-    expect(foo0.entity$).toEqual('-/-/foo')
-    expect(foo0.data$(false)).toMatchObject({ a: 1, b: 2 })
+    assert.equal(foo0.entity$, '-/-/foo')
+    assert.partialDeepStrictEqual(foo0.data$(false), { a: 1, b: 2 })
 
     const foo0a = await seneca.entity('foo').load$(foo0.id)
     const foo0as = await foo0a.save$({ b: 22, skip$: ['a'] })
-    expect(foo0as.entity$).toEqual('-/-/foo')
-    expect(foo0as.data$(false)).toMatchObject({ a: 1, b: 22 })
+    assert.equal(foo0as.entity$, '-/-/foo')
+    assert.partialDeepStrictEqual(foo0as.data$(false), { a: 1, b: 22 })
   })
 
   test('strict', async function () {
@@ -219,28 +226,28 @@ describe('valid', function () {
       })
 
     const foo0 = seneca.entity('foo')
-    expect(foo0.entity$).toEqual('-/-/foo')
+    assert.equal(foo0.entity$, '-/-/foo')
 
     const bar0 = seneca.entity('zed/bar')
-    expect(bar0.entity$).toEqual('-/zed/bar')
+    assert.equal(bar0.entity$, '-/zed/bar')
 
     try {
       seneca.entity('notanentity')
-      expect(false).toEqual(true)
+      assert.fail('expected an error')
     } catch (e) {
-      expect(e.message).toMatch('notanentity')
+      assert.match(e.message, /notanentity/)
     }
 
     const foo1 = await seneca.entity('foo').save$({ a: 1 })
-    expect(foo1).toMatchObject({ entity$: '-/-/foo', a: 1 })
+    assert.partialDeepStrictEqual(foo1, { entity$: '-/-/foo', a: 1 })
 
     const bar1 = await seneca.entity('zed/bar').save$({ a: 2 })
-    expect(bar1).toMatchObject({ entity$: '-/zed/bar', a: 2 })
+    assert.partialDeepStrictEqual(bar1, { entity$: '-/zed/bar', a: 2 })
 
     try {
       await seneca.entity('zed/bar').save$({})
     } catch (e) {
-      expect(e.props[0]).toEqual({
+      assert.deepEqual(e.props[0], {
         path: 'a',
         what: 'required',
         type: 'number',
@@ -270,49 +277,50 @@ describe('valid', function () {
       })
 
     const not0 = seneca.entity('not')
-    expect(not0.valid$()).toEqual(true)
+    assert.equal(not0.valid$(), true)
 
     const not0shape = not0.valid$({ shape: true })
-    expect(not0shape).toEqual(undefined)
+    assert.equal(not0shape, undefined)
 
     const foo0 = seneca.entity('foo')
-    expect(foo0.valid$()).toEqual(true)
+    assert.equal(foo0.valid$(), true)
 
     const foo0shape = foo0.valid$({ shape: true })
-    expect(foo0shape).toEqual(undefined)
+    assert.equal(foo0shape, undefined)
 
     const nim0 = seneca.entity('nim')
-    expect(nim0.valid$()).toEqual(true)
+    assert.equal(nim0.valid$(), true)
 
     const bar0 = seneca.entity('qaz/zed/bar').data$({ a: 1 })
-    expect(bar0.valid$()).toEqual(true)
-    expect(bar0.data$(false)).toEqual({ a: 1, x: 2 })
+    assert.equal(bar0.valid$(), true)
+    assert.deepEqual(bar0.data$(false), { a: 1, x: 2 })
 
-    expect(bar0.valid$({ shape: true }).stringify()).toEqual(
+    assert.equal(
+      bar0.valid$({ shape: true }).stringify(),
       '{"a":"Number","x":"2"}',
     )
 
     const wax0 = seneca.entity('wax/wex/wix').data$({ b: 3 })
-    expect(wax0.valid$()).toEqual(true)
-    expect(wax0.data$(false)).toEqual({ b: 3 })
+    assert.equal(wax0.valid$(), true)
+    assert.deepEqual(wax0.data$(false), { b: 3 })
 
     const bar1 = seneca.entity('qaz/zed/bar').data$({ a: 'A' })
-    expect(bar1.valid$()).toEqual(false)
-    expect(bar1.data$(false)).toEqual({ a: 'A' })
+    assert.equal(bar1.valid$(), false)
+    assert.deepEqual(bar1.data$(false), { a: 'A' })
 
     try {
       bar1.valid$({ throws: true })
-      expect(true).equal(false)
+      assert.fail('expected an error')
     } catch (e) {
       // console.log(e)
-      expect(e.props).toEqual([
+      assert.deepEqual(e.props, [
         { path: 'a', what: 'type', type: 'number', value: 'A' },
       ])
     }
 
     const errs0 = bar1.valid$({ errors: true })
     // console.log(errs0)
-    expect(errs0[0]).toMatchObject({
+    assert.partialDeepStrictEqual(errs0[0], {
       key: 'a',
       type: 'number',
       value: 'A',

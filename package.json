@@ -38,9 +38,8 @@
     "access": "public"
   },
   "scripts": {
-    "test": "jest --coverage",
-    "test-some": "jest -t",
-    "test-watch": "jest --coverage --watchAll",
+    "test": "node --enable-source-maps --test --test-timeout=11111 --experimental-test-coverage --test-coverage-include=\"dist/**\" --test-coverage-include=\"src/**\" \"test/*.test.js\"",
+    "test-some": "node --enable-source-maps --test --test-timeout=11111 --test-name-pattern=\"$TEST_PATTERN\" \"test/*.test.js\"",
     "watch": "tsc -w -d",
     "build": "tsc -d",
     "prettier": "prettier --write --no-semi --single-quote src/**/*.ts test/*.js",
@@ -61,10 +60,7 @@
   "devDependencies": {
     "@seneca/maintain": "^0.1.0",
     "@seneca/transport": "^9.0.0",
-    "@types/jest": "^29.5.12",
-    "esbuild": "^0.23.0",
-    "esbuild-jest": "^0.5.0",
-    "jest": "^29.7.0",
+    "@types/node": "^24.0.0",
     "prettier": "^3.3.2",
     "seneca": "^4.0.0",
     "typescript": "~5.9.3"
