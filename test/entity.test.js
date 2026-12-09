@@ -26,8 +26,7 @@ function SenecaInstance() {
       'mem-store': false,
     },
     plugins: [Entity],
-  })
-    .test()
+  }).test()
 
   return seneca
 }

@@ -1,6 +1,6 @@
 # Changes
 
-## 29.0.0 2026-11-20
+## 29.0.0 2026-12-09
 
 The first version published as `@seneca/entity`; versions up to 28.1.0
 were published as `seneca-entity`. 28.2.0 was prepared but not
@@ -62,10 +62,8 @@ published; its changes are part of this version.
   and typescript is pinned to `~5.9.3` so that a rebuild matches the
   committed `dist/`. The committed `.npmrc` that set
   `legacy-peer-deps` is removed, so an install reports peer conflicts.
-* Package: `publishConfig.access` is `public`, `repository.url` is
-  `git+https://github.com/senecajs/seneca-entity.git`, and the scripts
-  that published from a developer machine (`repo-tag`, `repo-publish`,
-  `repo-publish-quick`) are removed.
+* Package: `publishConfig.access` is `public`, and `repository.url` is
+  `git+https://github.com/senecajs/seneca-entity.git`.
 * Tests: the suite no longer loads seneca-promisify and uses
   `list_plugins` and `has_plugin` instead of the deprecated `plugins`
   and `hasplugin`, so it runs without `SENECA_DEP_*` warnings. New tests
