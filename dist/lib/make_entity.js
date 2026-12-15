@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Entity = void 0;
 exports.MakeEntity = MakeEntity;
-const proto = Object.getPrototypeOf;
 const toString_map = {
 // '': make_toString(),
 };
@@ -35,11 +34,17 @@ function makeEntMsg(ent, entmsg) {
     if (this.canon.zone !== null) {
         entmsg.zone = this.canon.zone;
     }
-    let directives = Object.keys(ent.directive$).filter((dname) => dname.endsWith('$') && !DisallowAsDirective[dname]);
-    for (let dname of directives) {
-        entmsg[dname] = ent.directive$[dname];
+    if (Object.prototype.hasOwnProperty.call(ent, 'directive$')) {
+        const dir = ent.directive$;
+        for (const dname in dir) {
+            if (dname.endsWith('$') && !DisallowAsDirective[dname]) {
+                entmsg[dname] = dir[dname];
+            }
+        }
     }
-    strictCanon(ent, entmsg);
+    if (ent.private$.options.strict) {
+        strictCanon(ent, entmsg);
+    }
     return entmsg;
 }
 function strictCanon(ent, entmsg) {
@@ -64,26 +69,29 @@ function strictCanon(ent, entmsg) {
 }
 class Entity {
     constructor(canon, seneca, options) {
-        // NOTE: this will be moved to a per-instance prototype
-        this.private$ = {
-            canon: null,
-            promise: false,
-            get_instance: () => null,
+        const priv = {
+            canon,
+            promise: !!options.promise,
+            get_instance: () => seneca,
             makeEntMsg,
-            options: {},
+            options,
         };
-        const private$ = this.private$;
-        private$.get_instance = function () {
-            return seneca;
-        };
-        private$.canon = canon;
-        private$.makeEntMsg = makeEntMsg;
-        private$.options = options;
-        this.private$ = this.private$;
+        Object.defineProperty(this, 'private$', {
+            value: priv,
+            writable: true,
+            configurable: true,
+            enumerable: false,
+        });
         // use as a quick test to identify Entity objects
         // returns compact string zone/base/name
-        this.entity$ = this.canon$();
-        strictCanon(this, this.canon$({ object: true }));
+        this.entity$ = canonstr(canon);
+        if (options.strict && '-/-/-' !== this.entity$) {
+            strictCanon(this, {
+                zone: canon.zone,
+                base: canon.base,
+                name: canon.name,
+            });
+        }
     }
     // Properties without '$' suffix are persisted
     // id property is special: created if not present when saving
@@ -101,6 +109,44 @@ class Entity {
     // escaped names: foo_$ is converted to foo
     make$(...args) {
         const self = this;
+        // Fast path: Foo.make$({ field: val }) with a single plain data object.
+        if (1 === args.length) {
+            const a0 = args[0];
+            if (null != a0 && 'object' === typeof a0 && !Array.isArray(a0)) {
+                if (a0.entity$ && 'function' === typeof a0.canon$) {
+                    return a0;
+                }
+                if (!a0.seneca &&
+                    undefined === a0.entity$ &&
+                    undefined === a0.name$ &&
+                    undefined === a0.base$ &&
+                    undefined === a0.zone$) {
+                    const priv = self.private$;
+                    const c = priv.canon;
+                    const entity = new Entity({ name: c.name, base: c.base, zone: c.zone }, priv.get_instance(), priv.options);
+                    for (const p in a0) {
+                        if (Object.prototype.hasOwnProperty.call(a0, p)) {
+                            if (!~p.indexOf('$')) {
+                                ;
+                                entity[p] = a0[p];
+                            }
+                            else if (p.length > 2 && p.slice(-2) === '_$') {
+                                ;
+                                entity[p.slice(0, -2)] = a0[p];
+                            }
+                        }
+                    }
+                    if (Object.prototype.hasOwnProperty.call(a0, 'id$')) {
+                        ;
+                        entity.id$ = a0.id$;
+                    }
+                    ;
+                    self.log$ &&
+                        self.log$('make', entity.entity$, entity);
+                    return entity;
+                }
+            }
+        }
         let first = args[0];
         let last = args[args.length - 1];
         let promise = self.private$.promise;
@@ -124,64 +170,69 @@ class Entity {
         }
         // Pull out props, if present.
         const argprops = args[args.length - 1];
-        let props = {};
+        let props = null;
         if (argprops && typeof argprops === 'object') {
             args.pop();
-            props = { ...argprops };
+            props = argprops;
         }
         // Normalize args.
         while (args.length < 3) {
             args.unshift(null);
         }
         let canon;
-        if ('string' === typeof props.entity$) {
+        if (props && 'string' === typeof props.entity$) {
             canon = parsecanon(props.entity$);
         }
-        else if (props.entity$ && 'object' === typeof props.entity$) {
-            canon = {};
-            canon.zone = props.entity$.zone;
-            canon.base = props.entity$.base;
-            canon.name = props.entity$.name;
+        else if (props && props.entity$ && 'object' === typeof props.entity$) {
+            canon = {
+                zone: props.entity$.zone,
+                base: props.entity$.base,
+                name: props.entity$.name,
+            };
         }
         else {
             let argsname = args.pop();
-            argsname = argsname == null ? props.name$ : argsname;
+            argsname = argsname == null ? (props ? props.name$ : undefined) : argsname;
             canon = parsecanon(argsname);
         }
         const name = canon.name;
         let base = args.pop();
         base = base == null ? canon.base : base;
-        base = base == null ? props.base$ : base;
+        base = base == null ? (props ? props.base$ : undefined) : base;
         let zone = args.pop();
         zone = zone == null ? canon.zone : zone;
-        zone = zone == null ? props.zone$ : zone;
-        const new_canon = {};
-        new_canon.name = name == null ? self.private$.canon.name : name;
-        new_canon.base = base == null ? self.private$.canon.base : base;
-        new_canon.zone = zone == null ? self.private$.canon.zone : zone;
-        const entity = MakeEntity(new_canon, instance, {
-            ...self.private$.options,
-            promise,
-        });
-        for (const p in props) {
-            if (Object.prototype.hasOwnProperty.call(props, p)) {
-                if (!~p.indexOf('$')) {
-                    ;
-                    entity[p] = props[p];
-                }
-                else if (p.length > 2 && p.slice(-2) === '_$') {
-                    ;
-                    entity[p.slice(0, -2)] = props[p];
+        zone = zone == null ? (props ? props.zone$ : undefined) : zone;
+        const self_canon = self.private$.canon;
+        const new_canon = {
+            name: name == null ? self_canon.name : name,
+            base: base == null ? self_canon.base : base,
+            zone: zone == null ? self_canon.zone : zone,
+        };
+        const ent_opts = promise === self.private$.options.promise
+            ? self.private$.options
+            : { ...self.private$.options, promise };
+        const entity = MakeEntity(new_canon, instance, ent_opts);
+        if (props) {
+            for (const p in props) {
+                if (Object.prototype.hasOwnProperty.call(props, p)) {
+                    if (!~p.indexOf('$')) {
+                        ;
+                        entity[p] = props[p];
+                    }
+                    else if (p.length > 2 && p.slice(-2) === '_$') {
+                        ;
+                        entity[p.slice(0, -2)] = props[p];
+                    }
                 }
             }
-        }
-        if (Object.prototype.hasOwnProperty.call(props, 'id$')) {
-            ;
-            entity.id$ = props.id$;
+            if (Object.prototype.hasOwnProperty.call(props, 'id$')) {
+                ;
+                entity.id$ = props.id$;
+            }
         }
         ;
         self.log$ &&
-            self.log$('make', entity.canon$({ string: true }), entity);
+            self.log$('make', entity.entity$, entity);
         return entity;
     }
     valid$(opts) {
@@ -558,7 +609,8 @@ class Entity {
                 let canonformat = {};
                 canonformat[canonkind] = true;
                 data.entity$ = self.canon$(canonformat);
-                if (0 < Object.keys(self.custom$).length) {
+                if (Object.prototype.hasOwnProperty.call(self, 'custom$') &&
+                    0 < Object.keys(self.custom$).length) {
                     data.custom$ = self.private$.get_instance().util.deep(self.custom$);
                 }
             }
@@ -585,7 +637,8 @@ class Entity {
         if (0 < Object.keys(self.custom$).length) {
             clone.custom$(self.custom$);
         }
-        if (0 < Object.keys(self.directive$).length) {
+        if (Object.prototype.hasOwnProperty.call(self, 'directive$') &&
+            0 < Object.keys(self.directive$).length) {
             clone.directive$(self.directive$);
         }
         return clone;
@@ -605,14 +658,27 @@ function entityPromise(si, entmsg) {
     let attachMeta = true === ((_a = entmsg.q) === null || _a === void 0 ? void 0 : _a.meta$);
     return new Promise((res, rej) => {
         si.act(entmsg, (err, out, meta) => {
-            err
-                ? rej((attachMeta ? (err.meta$ = meta) : null, err))
-                : res((attachMeta
-                    ? (((out === null || out === void 0 ? void 0 : out.entity$)
-                        ? proto(out)
-                        : out || (out = { entity$: null })).meta$ = meta)
-                    : null,
-                    out));
+            if (err) {
+                if (attachMeta) {
+                    err.meta$ = meta;
+                }
+                return rej(err);
+            }
+            if (attachMeta) {
+                if (out === null || out === void 0 ? void 0 : out.entity$) {
+                    Object.defineProperty(out, 'meta$', {
+                        value: meta,
+                        writable: true,
+                        configurable: true,
+                        enumerable: false,
+                    });
+                }
+                else {
+                    out = out || { entity$: null };
+                    out.meta$ = meta;
+                }
+            }
+            res(out);
         });
     });
 }
@@ -688,16 +754,21 @@ function parsecanon(str) {
     return out;
 }
 function canonstr(canon) {
-    canon = canon || { name: '' };
-    return [
-        null == canon.zone || '' === canon.zone ? '-' : canon.zone,
-        null == canon.base || '' === canon.base ? '-' : canon.base,
-        null == canon.name || '' === canon.name ? '-' : canon.name,
-    ].join('/');
+    if (!canon)
+        return '-/-/-';
+    const z = null == canon.zone || '' === canon.zone ? '-' : canon.zone;
+    const b = null == canon.base || '' === canon.base ? '-' : canon.base;
+    const n = null == canon.name || '' === canon.name ? '-' : canon.name;
+    return z + '/' + b + '/' + n;
 }
+const HANDLED_OPTS = new WeakSet();
 function handle_options(entopts, seneca) {
     var _a;
     entopts = entopts || Object.create(null);
+    if (HANDLED_OPTS.has(entopts)) {
+        return entopts;
+    }
+    HANDLED_OPTS.add(entopts);
     let Jsonic = seneca.util.Jsonic;
     if (entopts.hide) {
         Object.keys(entopts.hide).forEach((hidden_fields) => {
@@ -753,37 +824,82 @@ function make_toString(canon_str, hidden_fields_spec, opts, Jsonic) {
         ].join('');
     };
 }
+Object.defineProperties(Entity.prototype, {
+    toString: {
+        writable: true,
+        configurable: true,
+        enumerable: false,
+        value: function toString() {
+            const canon_str = this.entity$;
+            const fn = toString_map[canon_str] ||
+                toString_map[''] ||
+                (toString_map[''] = make_toString(undefined, undefined, undefined, this.private$.get_instance().util.Jsonic));
+            return fn.call(this);
+        },
+    },
+    custom$: {
+        configurable: true,
+        enumerable: false,
+        get: function get_custom() {
+            const ent = this;
+            const deep = ent.private$.get_instance().util.deep;
+            const custom$ = function (props) {
+                if (null != props &&
+                    ('object' === typeof props || 'function' === typeof props)) {
+                    Object.assign(custom$, deep(props));
+                }
+                return ent;
+            };
+            Object.defineProperty(ent, 'custom$', {
+                value: custom$,
+                writable: true,
+                configurable: true,
+                enumerable: false,
+            });
+            return custom$;
+        },
+        set: function set_custom(val) {
+            Object.defineProperty(this, 'custom$', {
+                value: val,
+                writable: true,
+                configurable: true,
+                enumerable: false,
+            });
+        },
+    },
+    directive$: {
+        configurable: true,
+        enumerable: false,
+        get: function get_directive() {
+            const ent = this;
+            const deep = ent.private$.get_instance().util.deep;
+            const directive$ = function (directiveMap) {
+                if (null != directiveMap && 'object' === typeof directiveMap) {
+                    Object.assign(directive$, deep(directiveMap));
+                }
+                return ent;
+            };
+            Object.defineProperty(ent, 'directive$', {
+                value: directive$,
+                writable: true,
+                configurable: true,
+                enumerable: false,
+            });
+            return directive$;
+        },
+        set: function set_directive(val) {
+            Object.defineProperty(this, 'directive$', {
+                value: val,
+                writable: true,
+                configurable: true,
+                enumerable: false,
+            });
+        },
+    },
+});
 function MakeEntity(canon, seneca, opts) {
     opts = handle_options(opts, seneca);
-    const deep = seneca.util.deep;
-    const ent = new Entity(canon, seneca, opts);
-    let canon_str = ent.canon$({ string: true });
-    let toString = (toString_map[canon_str] ||
-        toString_map[''] ||
-        (toString_map[''] = make_toString(undefined, undefined, undefined, seneca.util.Jsonic))).bind(ent);
-    let custom$ = function (props) {
-        if (null != props &&
-            ('object' === typeof props || 'function' === typeof props)) {
-            Object.assign(this.custom$, deep(props));
-        }
-        return ent;
-    };
-    // Place instance specific properties into a per-instance prototype,
-    // replacing Entity.prototype.prototype
-    let hidden = Object.create(Object.getPrototypeOf(ent));
-    hidden.toString = toString;
-    hidden.custom$ = custom$;
-    hidden.directive$ = function (directiveMap) {
-        if (null != directiveMap && 'object' === typeof directiveMap) {
-            Object.assign(this.directive$, deep(directiveMap));
-        }
-        return ent;
-    };
-    hidden.private$ = ent.private$;
-    hidden.private$.promise = !!opts.promise;
-    Object.setPrototypeOf(ent, hidden);
-    delete ent.private$;
-    return ent;
+    return new Entity(canon, seneca, opts);
 }
 MakeEntity.parsecanon = parsecanon;
 MakeEntity.canonstr = canonstr;

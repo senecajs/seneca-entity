@@ -1489,6 +1489,69 @@ describe('entity', function () {
       foo: 'FOO:zed',
     })
   })
+
+  test('shared-prototype-and-fast-make', async function () {
+    const si = Seneca({ legacy: false }).use('..').test()
+    await si.ready()
+
+    const Foo = si.entity('foo')
+    const e1 = Foo.make$({ a: 1, b_$: 2, id$: 'custom-id' })
+    const e2 = Foo.make$({ a: 3 })
+
+    // All Entity instances share a single prototype (no per-instance setPrototypeOf).
+    assert.strictEqual(Object.getPrototypeOf(e1), Object.getPrototypeOf(e2))
+    assert.strictEqual(Object.getPrototypeOf(e1), Object.getPrototypeOf(Foo))
+
+    // Internal helpers remain non-enumerable.
+    assert.deepEqual(Object.keys(e1), ['entity$', 'a', 'b', 'id$'])
+    assert.equal(e1.b, 2)
+    assert.equal(e1.id$, 'custom-id')
+
+    // Existing entity passed to make$ is returned as-is.
+    assert.strictEqual(Foo.make$(e1), e1)
+
+    // Canon override props bypass the fast path and resolve properly.
+    const overridden = Foo.make$({ entity$: 'z/b/n', x: 1 })
+    assert.equal(overridden.canon$({ string: true }), 'z/b/n')
+    assert.equal(overridden.x, 1)
+
+    // Mutating an instance's canon does not affect its template entity.
+    e2.canon$({ change: { name: 'bar' }, name: 'bar' })
+    assert.equal(e2.canon$({ string: true }), '-/-/bar')
+    assert.equal(Foo.canon$({ string: true }), '-/-/foo')
+
+    // Lazy custom$ and directive$ are isolated per instance and non-enumerable.
+    e1.custom$({ tag: 'one' })
+    assert.equal(e1.custom$.tag, 'one')
+    assert.equal(e2.custom$.tag, undefined)
+    assert.ok(!Object.keys(e1).includes('custom$'))
+
+    e1.directive$({ x$: 42 })
+    assert.equal(e1.directive$.x$, 42)
+    assert.equal(e2.directive$.x$, undefined)
+    assert.ok(!Object.keys(e1).includes('directive$'))
+
+    // Promise operations with meta$: true keep meta$ isolated per result and off Entity.prototype.
+    const saved1 = await Foo.make$({ a: 10 }).save$({ meta$: true })
+    const saved2 = await Foo.make$({ a: 20 }).save$({ meta$: true })
+    const savedPlain = await Foo.make$({ a: 30 }).save$()
+
+    assert.ok(saved1.meta$ && saved2.meta$)
+    assert.notStrictEqual(saved1.meta$, saved2.meta$)
+    assert.notEqual(saved1.meta$.id, saved2.meta$.id)
+    assert.ok(!Object.keys(saved1).includes('meta$'))
+    assert.strictEqual(savedPlain.meta$, undefined)
+    assert.strictEqual(Object.getPrototypeOf(saved1).meta$, undefined)
+
+    // Other Seneca instances do not inherit meta$ either.
+    const si2 = Seneca({ legacy: false }).use('..').test()
+    await si2.ready()
+    const fresh = si2.entity('foo').make$({ a: 99 })
+    assert.strictEqual(fresh.meta$, undefined)
+
+    await si2.close()
+    await si.close()
+  })
 })
 
 function jj(x) {
