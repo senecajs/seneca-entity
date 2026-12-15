@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Entity = void 0;
 exports.MakeEntity = MakeEntity;
-const proto = Object.getPrototypeOf;
 const toString_map = {
 // '': make_toString(),
 };
@@ -638,7 +637,8 @@ class Entity {
         if (0 < Object.keys(self.custom$).length) {
             clone.custom$(self.custom$);
         }
-        if (0 < Object.keys(self.directive$).length) {
+        if (Object.prototype.hasOwnProperty.call(self, 'directive$') &&
+            0 < Object.keys(self.directive$).length) {
             clone.directive$(self.directive$);
         }
         return clone;
@@ -658,14 +658,27 @@ function entityPromise(si, entmsg) {
     let attachMeta = true === ((_a = entmsg.q) === null || _a === void 0 ? void 0 : _a.meta$);
     return new Promise((res, rej) => {
         si.act(entmsg, (err, out, meta) => {
-            err
-                ? rej((attachMeta ? (err.meta$ = meta) : null, err))
-                : res((attachMeta
-                    ? (((out === null || out === void 0 ? void 0 : out.entity$)
-                        ? proto(out)
-                        : out || (out = { entity$: null })).meta$ = meta)
-                    : null,
-                    out));
+            if (err) {
+                if (attachMeta) {
+                    err.meta$ = meta;
+                }
+                return rej(err);
+            }
+            if (attachMeta) {
+                if (out === null || out === void 0 ? void 0 : out.entity$) {
+                    Object.defineProperty(out, 'meta$', {
+                        value: meta,
+                        writable: true,
+                        configurable: true,
+                        enumerable: false,
+                    });
+                }
+                else {
+                    out = out || { entity$: null };
+                    out.meta$ = meta;
+                }
+            }
+            res(out);
         });
     });
 }

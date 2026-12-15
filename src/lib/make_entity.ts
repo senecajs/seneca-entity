@@ -2,8 +2,6 @@
 
 import { Canon, CanonSpec } from '../types'
 
-const proto = Object.getPrototypeOf
-
 const toString_map: any = {
   // '': make_toString(),
 }
@@ -788,7 +786,10 @@ class Entity implements Record<string, any> {
       clone.custom$(self.custom$)
     }
 
-    if (0 < Object.keys(self.directive$).length) {
+    if (
+      Object.prototype.hasOwnProperty.call(self, 'directive$') &&
+      0 < Object.keys(self.directive$).length
+    ) {
       clone.directive$(self.directive$)
     }
 
@@ -810,17 +811,28 @@ function entityPromise(si: any, entmsg: any) {
   let attachMeta = true === entmsg.q?.meta$
   return new Promise((res, rej) => {
     si.act(entmsg, (err: any, out: any, meta: any) => {
-      err
-        ? rej((attachMeta ? (err.meta$ = meta) : null, err))
-        : res(
-            (attachMeta
-              ? ((out?.entity$
-                  ? proto(out)
-                  : out || (out = { entity$: null })
-                ).meta$ = meta)
-              : null,
-            out),
-          )
+      if (err) {
+        if (attachMeta) {
+          err.meta$ = meta
+        }
+        return rej(err)
+      }
+
+      if (attachMeta) {
+        if (out?.entity$) {
+          Object.defineProperty(out, 'meta$', {
+            value: meta,
+            writable: true,
+            configurable: true,
+            enumerable: false,
+          })
+        } else {
+          out = out || { entity$: null }
+          out.meta$ = meta
+        }
+      }
+
+      res(out)
     })
   })
 }
