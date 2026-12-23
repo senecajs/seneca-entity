@@ -137,7 +137,7 @@ and [The canon model](docs/explanation/canon-model.md).
 ## Support
 
 * Questions and bugs: [GitHub issues](https://github.com/senecajs/seneca-entity/issues).
-* Seneca itself: the [Seneca documentation](https://github.com/senecajs/seneca/tree/master/docs).
+* Seneca itself: the [Seneca documentation](https://github.com/senecajs/seneca/tree/main/docs).
 * This plugin is sponsored and supported by [Voxgig](https://www.voxgig.com).
 
 ## API

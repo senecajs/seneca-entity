@@ -2,7 +2,7 @@
 
 How to move code that uses entities from Seneca 3 to Seneca 4. The
 general Seneca changes are in the Seneca documentation
-([Migrate from Seneca 3](https://github.com/senecajs/seneca/blob/master/docs/how-to/migrate-from-seneca-3.md));
+([Migrate from Seneca 3](https://github.com/senecajs/seneca/blob/main/docs/how-to/migrate-from-seneca-3.md));
 this page covers what affects entity code. The background is in
 [Seneca 3 and Seneca 4](../explanation/seneca-3-and-4.md).
 
