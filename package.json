@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@seneca/mem-store": "^10.0.0",
-    "patrun": "^7.2.7"
+    "patrun": "^11.0.0"
   },
   "peerDependencies": {
     "seneca": "^4.0.0"
