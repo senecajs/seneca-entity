@@ -7,7 +7,7 @@ finished programs are in
 [docs/examples/getting-started](../examples/getting-started/).
 
 You should know the basics of Seneca (messages, patterns, plugins); the
-[Seneca getting started tutorial](https://github.com/senecajs/seneca/blob/master/docs/tutorials/getting-started.md)
+[Seneca getting started tutorial](https://github.com/senecajs/seneca/blob/main/docs/tutorials/getting-started.md)
 covers them.
 
 ## 1. Install
