@@ -90,3 +90,5 @@ published; its changes are part of this version.
   `@types/node` `^24.0.0` is a declared development dependency, since
   `npm run build` needs it and jest no longer brings it in. The
   repository has an `.nvmrc` that selects Node.js 24.
+* The patrun dependency is `^11.0.0`, the version that Seneca 4 uses (was
+  `^7.2.7`). Validation applies to the same entities as before.

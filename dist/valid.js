@@ -69,7 +69,15 @@ function buildValidation(seneca, entity, options) {
             }
             shape = isShape(valid) ? valid : Valid(valid, vopts);
         }
-        canonRouter.add(canon, {
+        // A part of the canon that is not set, such as the zone of `sys/user`,
+        // is not part of the pattern: the router refuses a key with no value.
+        const pattern = {};
+        for (const part of ['zone', 'base', 'name']) {
+            if (null != canon[part]) {
+                pattern[part] = canon[part];
+            }
+        }
+        canonRouter.add(pattern, {
             shape,
         });
     }
